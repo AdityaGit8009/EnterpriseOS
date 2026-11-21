@@ -1,6 +1,18 @@
 ﻿param([ValidateSet('Start', 'Stop', 'Pause')][string]$Action = 'Start')
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
+if ($Action -eq 'Start') {
+    $builtJar = Join-Path $projectRoot 'services/api/target/enterpriseos-api-0.1.0.jar'
+    if (!(Test-Path -LiteralPath $builtJar -PathType Leaf)) {
+        throw 'Build the API first. From the repository root, run mvn -f services/api/pom.xml package -DskipTests.'
+    }
+    $webDist = Join-Path $projectRoot 'apps/web/dist'
+    foreach ($asset in 'index.html', 'assets/app.js', 'assets/app.css') {
+        if (!(Test-Path -LiteralPath (Join-Path $webDist $asset) -PathType Leaf)) {
+            throw "Build the frontend first. Missing apps/web/dist/$asset. From the repository root, run npm --prefix apps/web install and then npm --prefix apps/web run build."
+        }
+    }
+}
 $runtimeDir = Join-Path $projectRoot 'var/runtime'
 $settingsFile = Join-Path $runtimeDir 'settings.json'
 $stateFile = Join-Path $runtimeDir 'processes.json'
@@ -61,8 +73,8 @@ if ($Action -in @('Stop', 'Pause')) {
     Save-State; return
 }
 $java = (Get-Command java.exe -ErrorAction Stop).Source
-$javaVersionOutput = & $java -version 2>&1 | Out-String
-if ($javaVersionOutput -notmatch 'version "(\d+)') { throw "Unable to determine Java runtime version from $java." }
+$javaVersionOutput = & $java --version | Out-String
+if ($LASTEXITCODE -ne 0 -or $javaVersionOutput -notmatch '(?m)^(?:java|openjdk)\s+(\d+)') { throw "Java 25 or newer is required. Unable to determine the version of $java." }
 $javaMajor = [int]$Matches[1]
 if ($javaMajor -lt 25) { throw "Java 25 or newer is required to run EnterpriseOS. Found Java $javaMajor at $java." }
 $node = (Get-Command node.exe -ErrorAction Stop).Source
@@ -95,11 +107,8 @@ GRANT ALL PRIVILEGES ON enterpriseos.* TO 'enterpriseos'@'127.0.0.1';
     if (!$ready) { throw 'MySQL did not start. Inspect var/runtime/mysql.error.log.' }
     Remove-Item -LiteralPath $initFile
 }
-$builtJar = Join-Path $projectRoot 'services/api/target/enterpriseos-api-0.1.0.jar'
 $jar = Join-Path $runtimeDir 'enterpriseos-api-0.1.0.jar'
-if (!(Test-Path -LiteralPath $builtJar)) { throw 'Build the API first: mvn package -DskipTests from services/api.' }
 if (!(Is-Listening $script:config.apiPort)) { Copy-Item -LiteralPath $builtJar -Destination $jar -Force }
-if (!(Test-Path -LiteralPath (Join-Path $projectRoot 'apps/web/dist/index.html'))) { throw 'Build the frontend first: node scripts/build-web.cjs' }
 if (Is-Listening $script:config.apiPort) { if (!(Is-Running ([int]$script:processState['api']))) { throw "API port $($script:config.apiPort) is already occupied." } }
 else {
     $variables = @{DB_URL = "jdbc:mysql://127.0.0.1:$($script:config.dbPort)/enterpriseos?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"; DB_USERNAME = 'enterpriseos'; DB_PASSWORD = $script:config.dbPassword; SERVER_ADDRESS = '127.0.0.1'; PORT = "$($script:config.apiPort)"; APP_SETUP_ENABLED = 'true'; APP_SEED_DEMO = 'false'; APP_ENCRYPTION_KEY = $script:config.encryptionKey; APP_ALLOWED_ORIGINS = "http://localhost:$($script:config.webPort),http://127.0.0.1:$($script:config.webPort)"; APP_PUBLIC_BASE_URL = "http://localhost:$($script:config.webPort)"; APP_MAIL_OUTBOX_DIR = (Join-Path $runtimeDir 'mail-outbox'); APP_LOGO_DIR = (Join-Path $runtimeDir 'logos'); APP_DOCUMENT_DIR = (Join-Path $runtimeDir 'documents') }

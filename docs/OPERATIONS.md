@@ -2,7 +2,7 @@
 
 ## Local installation
 
-Double-click `Start-EnterpriseOS.cmd`, or run `./Start-EnterpriseOS.ps1` from the repository. Node 22+, Java 25+ and MySQL 8.4 binaries are required. On this workstation the launcher discovers the installed Wamp MySQL binaries, but creates an independent data directory and uses port 3309. It does not access Wamp's existing databases.
+Build the API JAR with Maven 3.9+ before the first launch. Then double-click `Start-EnterpriseOS.cmd` or run `.\Start-EnterpriseOS.ps1` from the repository root. The launcher uses Node 22+, Java 25+ and MySQL 8.4. It finds MySQL through `MYSQL_BIN`, `PATH` or the Wamp installation under `C:/wamp64/bin/mysql`. It keeps its own database in `var/runtime/mysql` and listens on port `3309`. See the [Windows launcher instructions](../README.md#windows-launcher).
 
 Open http://localhost:5173. First-run setup creates the company and two separate accounts: the company owner and platform administrator. The owner email and company name are prefilled from the user's instructions; passwords must be entered privately. No employees, customers, balances, stock or payroll records are invented. The platform account manages companies and subscriptions; the owner account manages business operations. Create a second authorized approver for maker/checker workflows.
 
