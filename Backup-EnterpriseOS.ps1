@@ -7,14 +7,19 @@ $mysqlBin = $env:MYSQL_BIN
 if (!$mysqlBin) { $mysqlBin = Join-Path ((Get-ChildItem -LiteralPath 'C:/wamp64/bin/mysql' -Directory | Sort-Object Name -Descending | Select-Object -First 1).FullName) 'bin' }
 if (!(Test-Path -LiteralPath (Join-Path $mysqlBin 'mysqldump.exe'))) { throw 'Set MYSQL_BIN to the installed MySQL bin folder.' }
 $previousPassword = $env:MYSQL_PWD; $previousEncoding = $OutputEncoding
-$OutputEncoding = New-Object Text.UTF8Encoding $false
 $createdPassphrase = $false
-if (!$env:EOS_BACKUP_PASSPHRASE) { $secret = Read-Host 'Private backup passphrase (16+ characters)' -AsSecureString; $env:EOS_BACKUP_PASSPHRASE = [Net.NetworkCredential]::new('', $secret).Password; $createdPassphrase = $true }
-if ($env:EOS_BACKUP_PASSPHRASE.Length -lt 16) { throw 'Backup passphrase must contain at least 16 characters.' }
 $temporary = Join-Path $runtimeDir ('backup-work-' + [Guid]::NewGuid().ToString('N') + '.json')
 $dumpFile = Join-Path $runtimeDir ('backup-work-' + [Guid]::NewGuid().ToString('N') + '.sql')
 function Invoke-BackupSql([string]$statement) { $result = $statement | & (Join-Path $mysqlBin 'mysql.exe') --no-defaults --host=127.0.0.1 "--port=$($config.dbPort)" --user=root --batch --skip-column-names; if ($LASTEXITCODE -ne 0) { throw 'Database command failed.' }; return ($result -join "`n").Trim() }
 try {
+    $OutputEncoding = New-Object Text.UTF8Encoding $false
+    if (!$env:EOS_BACKUP_PASSPHRASE) {
+        $secret = Read-Host 'Private backup passphrase (16+ characters)' -AsSecureString
+        try { $env:EOS_BACKUP_PASSPHRASE = [Net.NetworkCredential]::new('', $secret).Password }
+        finally { $secret.Dispose() }
+        $createdPassphrase = $true
+    }
+    if ($env:EOS_BACKUP_PASSPHRASE.Length -lt 16) { throw 'Backup passphrase must contain at least 16 characters.' }
     $env:MYSQL_PWD = $config.rootPassword
     if ($VerifyFile) {
         & node scripts/backup-crypto.cjs unpack $VerifyFile $temporary
