@@ -47,6 +47,12 @@ Feature-level status is tracked in the [implementation matrix](docs/FEATURE_IMPL
 
 ## Run locally
 
+### Project planning browser demo
+
+The standalone timeline uses fictional tasks and milestones. From `apps/web`, run `npm install` and `npm run build:demo`, then serve `dist-demo/` with a static web server. Select a task to inspect its status or switch between the timeline zoom levels.
+
+The full application needs the Java API, durable MySQL storage and environment-specific secrets. Vercel container instances are stateless, so MySQL and durable application data must run in separately configured services. [Vercel container deployments](https://vercel.com/kb/guide/does-vercel-support-docker-deployments)
+
 ### Requirements
 
 - Node.js 22 or later for the launcher. CI uses Node.js 24 for frontend builds and tests.
